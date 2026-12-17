@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Horizon Festival 3D — Open-World Racing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,700;0,800;1,700;1,800;1,900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen" class="overlay">
+    <div class="loading-card">
+      <div class="festival-badge">HORIZON FESTIVAL</div>
+      <h1>SUNSET VALLEY CIRCUIT</h1>
+      <p id="loading-status">Загрузка 3D-моделей и трассы...</p>
+      <div class="loading-bar-track">
+        <div id="loading-bar-fill" class="loading-bar-fill"></div>
+      </div>
+      <button id="btn-start" class="btn-primary hidden">НА СТАРТ</button>
+      <div class="controls-hint">
+        <span><b>WASD / Стрелки</b> — Управление</span>
+        <span><b>Пробел</b> — Ручник / Дрифт</span>
+        <span><b>C</b> — Камера</span>
+        <span><b>R</b> — Сброс</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimalist Forza Horizon HUD -->
+  <div id="hud" class="hud hidden">
+    <!-- Top Left: Total Skill Score & Lap/Speed Trap -->
+    <div class="hud-top-left">
+      <div class="hud-pill">
+        <span class="label">ОЧКИ ФЕСТИВАЛЯ</span>
+        <span id="total-score" class="value">0</span>
+      </div>
+      <div class="hud-pill compact">
+        <span class="label">КРУГ</span>
+        <span id="lap-counter" class="value">1</span>
+        <span class="divider"></span>
+        <span class="label">ВРЕМЯ</span>
+        <span id="lap-timer" class="value mono">00:00.0</span>
+      </div>
+    </div>
+
+    <!-- Top Center: Dynamic Skill Chain -->
+    <div id="skill-chain" class="skill-chain">
+      <div class="skill-top-row">
+        <span id="skill-name" class="skill-name">ДРИФТ</span>
+        <span id="skill-mult" class="skill-mult">x1.0</span>
+      </div>
+      <div id="skill-points" class="skill-points">0</div>
+      <div class="skill-progress-track">
+        <div id="skill-progress-fill" class="skill-progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Top Right: Radio & Utility Controls -->
+    <div class="hud-top-right">
+      <div class="radio-widget" id="radio-widget">
+        <button id="btn-radio-toggle" class="icon-btn" title="Включить/выключить радио">▶</button>
+        <div class="radio-info">
+          <div id="radio-station" class="radio-station">HORIZON PULSE</div>
+          <div id="radio-track" class="radio-track">Voltgarden — Skyline</div>
+        </div>
+        <button id="btn-radio-next" class="icon-btn" title="Следующая станция">⏭</button>
+      </div>
+      <div class="utility-row">
+        <button id="btn-camera" class="hud-btn" title="Сменить камеру (C)">КАМЕРА: ПОГОНЯ</button>
+        <button id="btn-reset" class="hud-btn" title="Вернуть на трассу (R)">СБРОС</button>
+        <button id="btn-touch-toggle" class="hud-btn" title="Сенсорное управление">СЕНСОР</button>
+      </div>
+    </div>
+
+    <!-- Bottom Left: Circular Minimap Radar -->
+    <div class="minimap-container">
+      <canvas id="minimap-canvas" width="180" height="180"></canvas>
+      <div class="minimap-north">N</div>
+    </div>
+
+    <!-- Bottom Right: Forza-Style Arc Tachometer & Speedometer -->
+    <div class="speedometer-container">
+      <svg class="tacho-svg" viewBox="0 0 220 220" aria-hidden="true">
+        <!-- Background Arc -->
+        <path id="tacho-bg-arc" class="tacho-bg" fill="none" stroke-width="8" stroke-linecap="butt" />
+        <!-- Redline Zone -->
+        <path id="tacho-redline-arc" class="tacho-redline" fill="none" stroke-width="8" stroke-linecap="butt" />
+        <!-- Active RPM Arc -->
+        <path id="tacho-active-arc" class="tacho-active" fill="none" stroke-width="8" stroke-linecap="butt" />
+        <!-- Tick marks container -->
+        <g id="tacho-ticks"></g>
+      </svg>
+      <div class="speedo-readout">
+        <div id="speed-value" class="speed-value">0</div>
+        <div class="speed-unit">KM/H</div>
+        <div class="gear-row">
+          <span id="gear-badge" class="gear-badge">N</span>
+          <span id="surface-tag" class="surface-tag">АСФАЛЬТ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Touch Controls (Auto-shown on mobile or toggled) -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div class="touch-left">
+        <button id="touch-left-btn" class="touch-btn steer-btn" aria-label="Влево">◀</button>
+        <button id="touch-right-btn" class="touch-btn steer-btn" aria-label="Вправо">▶</button>
+      </div>
+      <div class="touch-right">
+        <button id="touch-handbrake-btn" class="touch-btn hb-btn" aria-label="Ручник">РУЧНИК</button>
+        <div class="pedal-row">
+          <button id="touch-brake-btn" class="touch-btn brake-btn" aria-label="Тормоз">ТОРМОЗ</button>
+          <button id="touch-gas-btn" class="touch-btn gas-btn" aria-label="Газ">ГАЗ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
